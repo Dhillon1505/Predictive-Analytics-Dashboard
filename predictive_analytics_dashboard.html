@@ -1,0 +1,465 @@
+
+<h2 class="sr-only">Predictive Analytics Dashboard — forecast future trends using regression and time-series models on historical data</h2>
+
+<style>
+  :root { --gap: 14px; }
+  .pa-wrap { font-family: var(--font-sans); padding: 1rem 0; }
+  .pa-header { margin-bottom: 1.5rem; }
+  .pa-header h1 { font-size: 20px; font-weight: 500; color: var(--color-text-primary); margin: 0 0 4px; }
+  .pa-header p { font-size: 13px; color: var(--color-text-secondary); margin: 0; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 1.25rem; flex-wrap: wrap; }
+  .tab { padding: 6px 14px; font-size: 13px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+  .tab.active { background: var(--color-background-secondary); color: var(--color-text-primary); font-weight: 500; border-color: var(--color-border-primary); }
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--gap); margin-bottom: 1.25rem; }
+  .metric { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 12px 14px; }
+  .metric-label { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 4px; }
+  .metric-value { font-size: 22px; font-weight: 500; color: var(--color-text-primary); }
+  .metric-sub { font-size: 11px; color: var(--color-text-tertiary); margin-top: 2px; }
+  .chart-card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1rem 1.25rem; margin-bottom: var(--gap); }
+  .chart-title { font-size: 14px; font-weight: 500; color: var(--color-text-primary); margin: 0 0 4px; }
+  .chart-sub { font-size: 12px; color: var(--color-text-secondary); margin: 0 0 12px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; font-size: 12px; color: var(--color-text-secondary); }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .dot.dashed { background: repeating-linear-gradient(90deg,#e24b4a 0,#e24b4a 4px,transparent 4px,transparent 8px); height: 3px; border-radius: 0; margin-top: 3px; }
+  .dot.line { height: 3px; border-radius: 1px; margin-top: 3px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 1rem; align-items: center; }
+  .ctrl-group { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--color-text-secondary); }
+  .badge { display: inline-block; font-size: 11px; padding: 3px 8px; border-radius: var(--border-radius-md); font-weight: 500; }
+  .badge-good { background: #eaf3de; color: #3b6d11; }
+  .badge-warn { background: #faeeda; color: #854f0b; }
+  .badge-info { background: #e6f1fb; color: #185fa5; }
+  .table-wrap { overflow-x: auto; }
+  table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.data-table th { text-align: left; padding: 8px 10px; border-bottom: 0.5px solid var(--color-border-secondary); color: var(--color-text-secondary); font-weight: 500; }
+  table.data-table td { padding: 8px 10px; border-bottom: 0.5px solid var(--color-border-tertiary); color: var(--color-text-primary); }
+  table.data-table tr:last-child td { border-bottom: none; }
+  .forecast-row td { color: #185fa5 !important; font-style: italic; }
+  .section { display: none; }
+  .section.active { display: block; }
+  select { font-size: 13px; padding: 5px 8px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-primary); color: var(--color-text-primary); cursor: pointer; }
+  .error-bar { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--color-text-secondary); margin-top: 8px; }
+  .prog { flex: 1; height: 5px; background: var(--color-background-secondary); border-radius: 99px; overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 99px; }
+</style>
+
+<div class="pa-wrap">
+  <div class="pa-header">
+    <h1>Predictive Analytics Dashboard</h1>
+    <p>Regression &amp; time-series forecasting · Model evaluation · Trend analysis</p>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('forecast')">Forecast</button>
+    <button class="tab" onclick="showTab('regression')">Regression</button>
+    <button class="tab" onclick="showTab('accuracy')">Model Accuracy</button>
+    <button class="tab" onclick="showTab('data')">Dataset</button>
+  </div>
+
+  <div id="tab-forecast" class="section active">
+    <div class="controls">
+      <div class="ctrl-group">
+        <label>Dataset:</label>
+        <select id="dataset-select" onchange="switchDataset()">
+          <option value="sales">Monthly Sales</option>
+          <option value="temp">Temperature</option>
+          <option value="stock">Stock Index</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <label>Forecast horizon:</label>
+        <select id="horizon-select" onchange="updateCharts()">
+          <option value="3">3 months</option>
+          <option value="6">6 months</option>
+          <option value="12">12 months</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <label>Model:</label>
+        <select id="model-select" onchange="updateCharts()">
+          <option value="linear">Linear Regression</option>
+          <option value="poly">Polynomial (deg 2)</option>
+          <option value="ma">Moving Average</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="metrics" id="forecast-metrics"></div>
+
+    <div class="chart-card">
+      <p class="chart-title" id="chart1-title">Monthly Sales — Historical &amp; Forecast</p>
+      <p class="chart-sub" id="chart1-sub">24 months historical · forecast shown with confidence band</p>
+      <div class="legend">
+        <span><span class="dot line" style="background:#378add;width:20px;"></span>Historical</span>
+        <span><span class="dot line" style="background:#e24b4a;width:20px;border:none;"></span>Forecast</span>
+        <span><span class="dot" style="background:#e6f1fb;width:20px;height:8px;"></span>95% CI</span>
+      </div>
+      <div style="position:relative;width:100%;height:300px;">
+        <canvas id="forecastChart" role="img" aria-label="Line chart showing historical data and predicted future values"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <p class="chart-title">Trend decomposition</p>
+      <p class="chart-sub">Trend + seasonality + residual components</p>
+      <div style="position:relative;width:100%;height:220px;">
+        <canvas id="trendChart" role="img" aria-label="Trend component of the time series"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-regression" class="section">
+    <div class="chart-card">
+      <p class="chart-title">Scatter plot — actual vs predicted</p>
+      <p class="chart-sub">Each point is a month; diagonal = perfect prediction</p>
+      <div style="position:relative;width:100%;height:300px;">
+        <canvas id="scatterChart" role="img" aria-label="Scatter plot comparing actual vs predicted values"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <p class="chart-title">Residual analysis</p>
+      <p class="chart-sub">Residuals should be randomly distributed around zero</p>
+      <div style="position:relative;width:100%;height:220px;">
+        <canvas id="residualChart" role="img" aria-label="Residual errors over time"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-accuracy" class="section">
+    <div class="metrics" id="accuracy-metrics"></div>
+    <div class="chart-card">
+      <p class="chart-title">Model comparison</p>
+      <p class="chart-sub">RMSE across models (lower is better)</p>
+      <div style="position:relative;width:100%;height:220px;">
+        <canvas id="modelCompareChart" role="img" aria-label="Bar chart comparing RMSE for linear, polynomial, and moving average models"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <p class="chart-title">Error metrics breakdown</p>
+      <p class="chart-sub">Relative performance (100 = worst in set)</p>
+      <div id="error-bars"></div>
+    </div>
+  </div>
+
+  <div id="tab-data" class="section">
+    <div class="chart-card">
+      <p class="chart-title">Historical dataset</p>
+      <p class="chart-sub" id="table-sub">24 training records · blue rows = forecast</p>
+      <div class="table-wrap">
+        <table class="data-table" id="data-table">
+          <thead><tr><th>Period</th><th>Actual</th><th>Predicted</th><th>Residual</th><th>Status</th></tr></thead>
+          <tbody id="data-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const DATASETS = {
+  sales: {
+    label: 'Monthly Sales ($K)',
+    unit: '$K',
+    data: [142,158,135,172,190,165,188,210,195,225,215,240,228,255,238,270,260,285,275,300,288,315,305,330],
+    seasonal: [0.9,0.95,1.05,1.1,1.08,1.0,0.97,1.03,1.06,1.12,1.15,1.18]
+  },
+  temp: {
+    label: 'Monthly Avg Temp (°C)',
+    unit: '°C',
+    data: [3,4,8,13,18,22,25,24,20,14,8,4,3,5,9,14,19,23,26,25,21,15,9,5],
+    seasonal: [0.5,0.6,0.8,1.1,1.4,1.7,1.9,1.8,1.5,1.1,0.7,0.5]
+  },
+  stock: {
+    label: 'Stock Index (pts)',
+    unit: 'pts',
+    data: [4200,4350,4180,4420,4510,4380,4550,4680,4620,4750,4830,4780,4900,5020,4960,5100,5250,5180,5350,5420,5380,5520,5600,5680],
+    seasonal: [0.98,0.99,1.01,1.02,1.01,0.99,1.0,1.01,1.02,1.03,1.02,1.01]
+  }
+};
+
+let charts = {};
+let currentDS = 'sales';
+
+function getDS() { return DATASETS[currentDS]; }
+
+function linReg(data) {
+  const n = data.length;
+  let sx=0,sy=0,sxy=0,sx2=0;
+  data.forEach((y,x)=>{ sx+=x; sy+=y; sxy+=x*y; sx2+=x*x; });
+  const m = (n*sxy - sx*sy)/(n*sx2 - sx*sx);
+  const b = (sy - m*sx)/n;
+  return x => m*x + b;
+}
+
+function polyReg(data) {
+  const n = data.length;
+  let sx=0,sx2=0,sx3=0,sx4=0,sy=0,sxy=0,sx2y=0;
+  data.forEach((y,i)=>{
+    sx+=i; sx2+=i*i; sx3+=i*i*i; sx4+=i*i*i*i;
+    sy+=y; sxy+=i*y; sx2y+=i*i*y;
+  });
+  const A=[[n,sx,sx2],[sx,sx2,sx3],[sx2,sx3,sx4]];
+  const b=[sy,sxy,sx2y];
+  const [a0,a1,a2]=solve3(A,b);
+  return x => a0 + a1*x + a2*x*x;
+}
+
+function solve3(A,b) {
+  const n=3;
+  const M=A.map((r,i)=>[...r,b[i]]);
+  for(let c=0;c<n;c++){
+    let max=c;
+    for(let r=c+1;r<n;r++) if(Math.abs(M[r][c])>Math.abs(M[max][c])) max=r;
+    [M[c],M[max]]=[M[max],M[c]];
+    for(let r=c+1;r<n;r++){
+      const f=M[r][c]/M[c][c];
+      for(let k=c;k<=n;k++) M[r][k]-=f*M[c][k];
+    }
+  }
+  const x=new Array(n).fill(0);
+  for(let i=n-1;i>=0;i--){
+    x[i]=M[i][n]/M[i][i];
+    for(let j=i-1;j>=0;j--) M[j][n]-=M[j][i]*x[i];
+  }
+  return x;
+}
+
+function movAvg(data, win=4) {
+  const res=[];
+  for(let i=0;i<data.length;i++){
+    const s=Math.max(0,i-win+1);
+    const avg=data.slice(s,i+1).reduce((a,b)=>a+b,0)/(i-s+1);
+    res.push(avg);
+  }
+  const lastSlope=(res[res.length-1]-res[res.length-5])/4;
+  return (x,base=data.length) => res[res.length-1] + (x-base+1)*lastSlope;
+}
+
+function getModelFn() {
+  const ds = getDS();
+  const m = document.getElementById('model-select').value;
+  if(m==='linear') return linReg(ds.data);
+  if(m==='poly') return polyReg(ds.data);
+  return movAvg(ds.data);
+}
+
+function rmse(actual, pred) {
+  const n=actual.length;
+  return Math.sqrt(actual.reduce((s,v,i)=>s+(v-pred[i])**2,0)/n);
+}
+
+function mae(actual, pred) {
+  const n=actual.length;
+  return actual.reduce((s,v,i)=>s+Math.abs(v-pred[i]),0)/n;
+}
+
+function r2(actual, pred) {
+  const mean=actual.reduce((a,b)=>a+b,0)/actual.length;
+  const ss=actual.reduce((s,v)=>s+(v-mean)**2,0);
+  const res=actual.reduce((s,v,i)=>s+(v-pred[i])**2,0);
+  return 1-res/ss;
+}
+
+function mape(actual, pred) {
+  return actual.reduce((s,v,i)=>s+Math.abs((v-pred[i])/v),0)/actual.length*100;
+}
+
+function destroyChart(id) {
+  if(charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+function updateCharts() {
+  const ds = getDS();
+  const fn = getModelFn();
+  const horizon = parseInt(document.getElementById('horizon-select').value);
+  const n = ds.data.length;
+  const predicted = ds.data.map((_,i)=>fn(i));
+  const residuals = ds.data.map((v,i)=>v-predicted[i]);
+  const sigmaResid = Math.sqrt(residuals.reduce((s,r)=>s+r*r,0)/residuals.length);
+
+  const forecastX = Array.from({length:horizon},(_,i)=>n+i);
+  const forecastY = forecastX.map(x=>fn(x));
+  const ciUpper = forecastY.map((v,i)=>v + 1.96*sigmaResid*(1+i*0.05));
+  const ciLower = forecastY.map((v,i)=>v - 1.96*sigmaResid*(1+i*0.05));
+
+  const labels = ds.data.map((_,i)=>`M${i+1}`).concat(forecastX.map(x=>`M${x+1}`));
+  const allData = ds.data.concat(new Array(horizon).fill(null));
+  const allPred = predicted.concat(forecastY);
+  const ciU = new Array(n).fill(null).concat(ciUpper);
+  const ciL = new Array(n).fill(null).concat(ciLower);
+
+  const rmsVal = rmse(ds.data, predicted);
+  const maeVal = mae(ds.data, predicted);
+  const r2Val = r2(ds.data, predicted);
+  const mapeVal = mape(ds.data, predicted);
+
+  document.getElementById('forecast-metrics').innerHTML = `
+    <div class="metric"><div class="metric-label">R² Score</div><div class="metric-value">${r2Val.toFixed(3)}</div><div class="metric-sub">Variance explained</div></div>
+    <div class="metric"><div class="metric-label">RMSE</div><div class="metric-value">${Math.round(rmsVal)}</div><div class="metric-sub">${ds.unit}</div></div>
+    <div class="metric"><div class="metric-label">MAE</div><div class="metric-value">${Math.round(maeVal)}</div><div class="metric-sub">${ds.unit}</div></div>
+    <div class="metric"><div class="metric-label">MAPE</div><div class="metric-value">${mapeVal.toFixed(1)}%</div><div class="metric-sub">Mean abs % error</div></div>
+    <div class="metric"><div class="metric-label">Next period</div><div class="metric-value">${Math.round(forecastY[0])}</div><div class="metric-sub">${ds.unit} forecast</div></div>
+  `;
+
+  destroyChart('forecastChart');
+  charts.forecastChart = new Chart(document.getElementById('forecastChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label:'CI Upper', data:ciU, fill:'+1', borderWidth:0, pointRadius:0, backgroundColor:'rgba(55,138,221,0.12)', tension:0.3 },
+        { label:'CI Lower', data:ciL, fill:false, borderWidth:0, pointRadius:0, tension:0.3 },
+        { label:'Historical', data:allData, borderColor:'#378add', backgroundColor:'rgba(55,138,221,0.08)', pointRadius:2, pointHoverRadius:5, borderWidth:2, tension:0.3, fill:false },
+        { label:'Predicted/Forecast', data:allPred, borderColor:'#e24b4a', borderDash:[6,3], pointRadius:0, borderWidth:2, tension:0.3, fill:false }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{mode:'index',intersect:false} },
+      scales:{
+        x:{ grid:{color:'rgba(128,128,128,0.08)'}, ticks:{font:{size:10},maxRotation:45,autoSkip:true,maxTicksLimit:16} },
+        y:{ grid:{color:'rgba(128,128,128,0.08)'}, ticks:{font:{size:11}, callback:v=>Math.round(v)} }
+      }
+    }
+  });
+
+  const trendPts = Array.from({length:n},(_,i)=>fn(i));
+  destroyChart('trendChart');
+  charts.trendChart = new Chart(document.getElementById('trendChart'), {
+    type:'line',
+    data:{
+      labels: ds.data.map((_,i)=>`M${i+1}`),
+      datasets:[
+        { label:'Trend', data:trendPts, borderColor:'#1d9e75', borderWidth:2, fill:false, pointRadius:0, tension:0.4 },
+        { label:'Actual', data:ds.data, borderColor:'rgba(128,128,128,0.4)', borderWidth:1, fill:false, pointRadius:2, pointRadius:1.5, tension:0.3 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ grid:{display:false}, ticks:{font:{size:10},maxRotation:0,autoSkip:true,maxTicksLimit:12} },
+        y:{ grid:{color:'rgba(128,128,128,0.08)'}, ticks:{font:{size:11}, callback:v=>Math.round(v)} }
+      }
+    }
+  });
+
+  destroyChart('scatterChart');
+  charts.scatterChart = new Chart(document.getElementById('scatterChart'), {
+    type:'scatter',
+    data:{
+      datasets:[
+        { label:'Actual vs Predicted', data:ds.data.map((v,i)=>({x:v,y:predicted[i]})), backgroundColor:'rgba(55,138,221,0.5)', pointRadius:6 },
+        { label:'Perfect fit', data:[{x:Math.min(...ds.data),y:Math.min(...ds.data)},{x:Math.max(...ds.data),y:Math.max(...ds.data)}], type:'line', borderColor:'rgba(226,75,74,0.5)', borderDash:[4,4], pointRadius:0, borderWidth:1.5 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ title:{display:true,text:'Actual',font:{size:12}}, grid:{color:'rgba(128,128,128,0.08)'}, ticks:{callback:v=>Math.round(v)} },
+        y:{ title:{display:true,text:'Predicted',font:{size:12}}, grid:{color:'rgba(128,128,128,0.08)'}, ticks:{callback:v=>Math.round(v)} }
+      }
+    }
+  });
+
+  destroyChart('residualChart');
+  charts.residualChart = new Chart(document.getElementById('residualChart'), {
+    type:'bar',
+    data:{
+      labels: ds.data.map((_,i)=>`M${i+1}`),
+      datasets:[{
+        label:'Residual',
+        data:residuals,
+        backgroundColor:residuals.map(r=>r>=0?'rgba(29,158,117,0.55)':'rgba(226,75,74,0.55)'),
+        borderWidth:0
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ grid:{display:false}, ticks:{font:{size:10},autoSkip:true,maxTicksLimit:12} },
+        y:{ grid:{color:'rgba(128,128,128,0.08)'}, ticks:{callback:v=>Math.round(v)} }
+      }
+    }
+  });
+
+  const models = ['linear','poly','ma'];
+  const modelLabels = ['Linear','Polynomial','Moving Avg'];
+  const rmses = models.map(m=>{
+    let fn2;
+    if(m==='linear') fn2=linReg(ds.data);
+    else if(m==='poly') fn2=polyReg(ds.data);
+    else fn2=movAvg(ds.data);
+    return Math.round(rmse(ds.data, ds.data.map((_,i)=>fn2(i))));
+  });
+
+  document.getElementById('accuracy-metrics').innerHTML = `
+    <div class="metric"><div class="metric-label">Best model</div><div class="metric-value" style="font-size:15px">${modelLabels[rmses.indexOf(Math.min(...rmses))]}</div><div class="metric-sub">Lowest RMSE</div></div>
+    <div class="metric"><div class="metric-label">Train R²</div><div class="metric-value">${r2Val.toFixed(3)}</div><div class="metric-sub">Current model</div></div>
+    <div class="metric"><div class="metric-label">MAPE</div><div class="metric-value">${mapeVal.toFixed(1)}%</div><div class="metric-sub">Avg % error</div></div>
+    <div class="metric"><div class="metric-label">Data points</div><div class="metric-value">${n}</div><div class="metric-sub">Training samples</div></div>
+  `;
+
+  destroyChart('modelCompareChart');
+  charts.modelCompareChart = new Chart(document.getElementById('modelCompareChart'), {
+    type:'bar',
+    data:{
+      labels:modelLabels,
+      datasets:[{
+        label:'RMSE',
+        data:rmses,
+        backgroundColor:['rgba(55,138,221,0.7)','rgba(29,158,117,0.7)','rgba(186,117,23,0.7)'],
+        borderWidth:0,
+        borderRadius:4
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ grid:{display:false} },
+        y:{ grid:{color:'rgba(128,128,128,0.08)'}, ticks:{callback:v=>Math.round(v)} }
+      }
+    }
+  });
+
+  const maxRmse = Math.max(...rmses);
+  document.getElementById('error-bars').innerHTML = models.map((m,i)=>{
+    const pct = Math.round(rmses[i]/maxRmse*100);
+    const colors = ['#378add','#1d9e75','#ba7517'];
+    return `<div class="error-bar"><span style="min-width:90px;font-size:12px;">${modelLabels[i]}</span><div class="prog"><div class="prog-fill" style="width:${pct}%;background:${colors[i]};"></div></div><span style="min-width:40px;font-size:12px;">${rmses[i]}</span></div>`;
+  }).join('');
+
+  const tbody = document.getElementById('data-tbody');
+  const tableRows = ds.data.map((v,i)=>{
+    const p=Math.round(predicted[i]);
+    const r=Math.round(v-p);
+    const badge = Math.abs(r/v)<0.03 ? `<span class="badge badge-good">good</span>` : Math.abs(r/v)<0.07 ? `<span class="badge badge-warn">ok</span>` : `<span class="badge badge-info">fair</span>`;
+    return `<tr><td>M${i+1}</td><td>${v}</td><td>${p}</td><td>${r>0?'+':''}${r}</td><td>${badge}</td></tr>`;
+  });
+  const forecastRows = forecastX.map((x,i)=>{
+    const fy=Math.round(forecastY[i]);
+    return `<tr class="forecast-row"><td>M${x+1} ★</td><td>—</td><td>${fy}</td><td>—</td><td><span class="badge badge-info">forecast</span></td></tr>`;
+  });
+  tbody.innerHTML = tableRows.concat(forecastRows).join('');
+}
+
+function switchDataset() {
+  currentDS = document.getElementById('dataset-select').value;
+  const ds = getDS();
+  document.getElementById('chart1-title').textContent = `${ds.label} — Historical & Forecast`;
+  updateCharts();
+}
+
+function showTab(id) {
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+updateCharts();
+</script>
